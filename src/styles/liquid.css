@@ -1,0 +1,977 @@
+/* ==========================================================================
+   RECLIENT — APPLE LIQUID GLASS ENGINE (PURE OPTICAL EDITION · ZERO PHOTOS)
+   Réfraction multicouche à effet Fresnel, caustiques liquides pures en CSS,
+   champ lumineux optique sous le verre, parallaxe 120fps, minimalisme absolu.
+   ========================================================================== */
+
+@property --halo-from {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --lens-shift {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+:root {
+  --sig-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --sig-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --sig-press: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* ---------- Finesse optique 4K globale ---------- */
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  background: #f3f5f9;
+}
+
+.rc-public-light {
+  --canvas: #f3f5f9;
+  --surface: rgba(255, 255, 255, 0.72);
+  --ink: #0a0c10;
+  --ink-muted: #525966;
+  --accent: #2451e0;
+  --ease-liquid: cubic-bezier(0.16, 1, 0.3, 1);
+  background: #f3f5f9;
+  color: #0a0c10;
+}
+
+/* ---------- Champ lumineux optique (permet au verre de réfracter la lumière) ---------- */
+.lg-optical-field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(62% 52% at 18% 12%, rgba(206, 224, 255, 0.72) 0%, rgba(206, 224, 255, 0) 68%),
+    radial-gradient(54% 48% at 84% 20%, rgba(224, 232, 248, 0.85) 0%, rgba(224, 232, 248, 0) 70%),
+    radial-gradient(48% 42% at 50% 62%, rgba(255, 255, 255, 0.96) 0%, rgba(243, 245, 249, 0) 72%),
+    radial-gradient(42% 38% at 72% 82%, rgba(190, 214, 255, 0.42) 0%, rgba(190, 214, 255, 0) 68%),
+    linear-gradient(180deg, #eef2f8 0%, #f5f7fb 50%, #f3f5f9 100%);
+}
+
+/* Rubans de lumière liquide lents en arrière-plan */
+.lg-ribbon {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+  filter: blur(56px);
+  opacity: 0.72;
+  will-change: transform;
+}
+.lg-ribbon--a {
+  left: -12%;
+  top: -8%;
+  width: 62vw;
+  height: 520px;
+  background: radial-gradient(closest-side, rgba(164, 198, 255, 0.58), rgba(212, 228, 255, 0.18) 55%, transparent);
+  animation: lg-ribbon-drift-a 22s ease-in-out infinite alternate;
+}
+.lg-ribbon--b {
+  right: -10%;
+  top: 12%;
+  width: 54vw;
+  height: 460px;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(188, 212, 252, 0.42) 52%, transparent);
+  animation: lg-ribbon-drift-b 26s ease-in-out infinite alternate;
+}
+.lg-ribbon--c {
+  left: 24%;
+  bottom: 4%;
+  width: 52vw;
+  height: 360px;
+  background: radial-gradient(closest-side, rgba(142, 182, 255, 0.36), rgba(226, 236, 255, 0.12) 60%, transparent);
+  animation: lg-ribbon-drift-a 20s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes lg-ribbon-drift-a {
+  from { transform: translate3d(-4%, -2%, 0) scale(1); }
+  to { transform: translate3d(6%, 5%, 0) scale(1.08); }
+}
+@keyframes lg-ribbon-drift-b {
+  from { transform: translate3d(3%, -3%, 0) scale(1.04); }
+  to { transform: translate3d(-5%, 4%, 0) scale(0.96); }
+}
+
+/* Anneaux optiques ultra-fins (effet lentille de précision) */
+.lg-arc {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 24px 70px -30px rgba(32, 68, 152, 0.22);
+  background:
+    radial-gradient(60% 45% at 32% 18%, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0) 62%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(196, 218, 255, 0.14) 48%, rgba(255, 255, 255, 0.04) 100%);
+  -webkit-backdrop-filter: blur(22px) saturate(2.1) brightness(1.04);
+  backdrop-filter: blur(22px) saturate(2.1) brightness(1.04);
+}
+
+/* ---------- Système Apple Liquid Glass multicouche (Fresnel) ---------- */
+.lg {
+  --lg-blur: 48px;
+  --lg-sat: 2.3;
+  --lg-bg:
+    radial-gradient(135% 100% at 15% -8%, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0) 54%),
+    radial-gradient(95% 80% at 88% 108%, rgba(182, 210, 255, 0.28) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(162deg, rgba(255, 255, 255, 0.56) 0%, rgba(242, 246, 253, 0.34) 48%, rgba(255, 255, 255, 0.48) 100%);
+  --lg-rim: linear-gradient(
+    142deg,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(212, 228, 255, 0.82) 18%,
+    rgba(255, 255, 255, 0.18) 42%,
+    rgba(196, 214, 242, 0.72) 72%,
+    rgba(255, 255, 255, 1) 100%
+  );
+  --lg-sheen: rgba(255, 255, 255, 0.78);
+  --lg-shadow:
+    0 1px 1px rgba(10, 14, 24, 0.035),
+    0 14px 36px -14px rgba(18, 36, 78, 0.14),
+    0 38px 84px -32px rgba(18, 36, 78, 0.19);
+  --mx: 50%;
+  --my: 0%;
+  --rx: 0deg;
+  --ry: 0deg;
+  isolation: isolate;
+  background: var(--lg-bg);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(1.07);
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(1.07);
+  border: 0.5px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1.5px 1px 0 rgba(255, 255, 255, 1),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.84),
+    inset 1px 0 0 0 rgba(255, 255, 255, 0.68),
+    inset -1px 0 0 0 rgba(206, 224, 255, 0.52),
+    inset 0 -2px 3px 0 rgba(172, 198, 242, 0.56),
+    inset 0 -22px 42px -24px rgba(22, 46, 98, 0.15),
+    var(--lg-shadow);
+}
+
+/* Reflet spéculaire directionnel + dispersion chromatique subtile */
+.lg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      620px circle at var(--mx) var(--my),
+      rgba(255, 255, 255, calc(0.82 * var(--glare-a))),
+      rgba(194, 220, 255, calc(0.24 * var(--glare-a))) 26%,
+      rgba(255, 255, 255, 0) 64%
+    ),
+    linear-gradient(180deg, var(--lg-sheen) 0%, rgba(255, 255, 255, 0.12) 32%, rgba(255, 255, 255, 0) 56%),
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.48) 0%,
+      rgba(255, 255, 255, 0) 10%,
+      rgba(255, 255, 255, 0) 90%,
+      rgba(212, 228, 255, 0.34) 100%
+    );
+  transition: --glare-a 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Double arête Fresnel biseautée */
+.lg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1.2px;
+  pointer-events: none;
+  background: var(--lg-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.98;
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lg-clear {
+  --lg-blur: 32px;
+  --lg-sat: 2.35;
+  --lg-bg:
+    radial-gradient(110% 85% at 22% -4%, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0) 60%),
+    linear-gradient(170deg, rgba(255, 255, 255, 0.42) 0%, rgba(238, 244, 255, 0.22) 100%);
+}
+
+.lg-frosted {
+  --lg-blur: 54px;
+  --lg-sat: 2.25;
+  --lg-bg:
+    radial-gradient(115% 88% at 16% -4%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(170deg, rgba(255, 255, 255, 0.72) 0%, rgba(242, 246, 253, 0.5) 100%);
+}
+
+.lg-silver {
+  --lg-blur: 52px;
+  --lg-sat: 2.1;
+  --lg-bg:
+    radial-gradient(125% 85% at 14% 0%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0) 56%),
+    linear-gradient(158deg, rgba(250, 252, 255, 0.78) 0%, rgba(220, 228, 242, 0.48) 54%, rgba(242, 246, 253, 0.68) 100%);
+}
+
+.lg-ultra {
+  --lg-blur: 68px;
+  --lg-sat: 2.4;
+  --lg-bg:
+    radial-gradient(135% 95% at 16% -6%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 52%),
+    radial-gradient(95% 75% at 88% 106%, rgba(176, 206, 255, 0.34) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(164deg, rgba(255, 255, 255, 0.64) 0%, rgba(238, 244, 254, 0.36) 52%, rgba(255, 255, 255, 0.56) 100%);
+  --lg-rim: linear-gradient(
+    138deg,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(188, 214, 255, 0.9) 22%,
+    rgba(255, 255, 255, 0.24) 48%,
+    rgba(200, 218, 248, 0.85) 78%,
+    rgba(255, 255, 255, 1) 100%
+  );
+  --lg-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.92),
+    0 2px 6px rgba(10, 14, 24, 0.04),
+    0 34px 86px -26px rgba(18, 36, 78, 0.22),
+    0 100px 210px -60px rgba(18, 36, 78, 0.26);
+}
+
+/* Caustique liquide interne lente et soyeuse */
+.lg-caustic::before {
+  background:
+    radial-gradient(
+      660px circle at var(--mx) var(--my),
+      rgba(255, 255, 255, calc(0.84 * var(--glare-a))),
+      rgba(190, 218, 255, calc(0.26 * var(--glare-a))) 28%,
+      rgba(255, 255, 255, 0) 64%
+    ),
+    linear-gradient(180deg, var(--lg-sheen) 0%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0) 12%, rgba(255, 255, 255, 0) 88%, rgba(208, 226, 255, 0.32) 100%),
+    linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, 0.55) 47%, rgba(196, 222, 255, 0.3) 53%, transparent 62%) 0 0 / 260% 100%;
+  animation: lg-caustic-flow 10s ease-in-out infinite;
+}
+
+@keyframes lg-caustic-flow {
+  0%, 100% { background-position: 0 0, 0 0, 0 0, 128% 0; }
+  50% { background-position: 0 0, 0 0, 0 0, -28% 0; }
+}
+
+/* Header Liquid Glass Apple iOS 26 — resserrement progressif au défilement */
+.lg-header {
+  --hdr: 0;
+  --lg-blur: calc(36px + var(--hdr) * 28px);
+  --lg-sat: 2.4;
+  --lg-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, calc(0.5 + var(--hdr) * 0.34)) 0%,
+    rgba(244, 247, 253, calc(0.36 + var(--hdr) * 0.4)) 100%
+  );
+  --lg-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(190, 212, 248, 0.52),
+    0 2px calc(6px + var(--hdr) * 4px) rgba(10, 14, 24, calc(0.03 + var(--hdr) * 0.055)),
+    0 calc(14px + var(--hdr) * 10px) calc(34px + var(--hdr) * 18px) -16px rgba(16, 34, 74, calc(0.14 + var(--hdr) * 0.2));
+  border-radius: calc(24px - var(--hdr) * 6px);
+  padding-top: calc(0.625rem - var(--hdr) * 0.2rem);
+  padding-bottom: calc(0.625rem - var(--hdr) * 0.2rem);
+  transition:
+    box-shadow 360ms var(--sig-ease-out),
+    background 360ms var(--sig-ease-out),
+    border-radius 320ms var(--sig-ease),
+    padding 320ms var(--sig-ease);
+}
+
+.lg-header .lg-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1.5px;
+  border-radius: 999px;
+  transform-origin: center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, rgba(140, 169, 200, 0.35) 0%, #7d9cc4 30%, #dce6f2 50%, #5f7fb0 70%, rgba(140, 169, 200, 0.35) 100%);
+  box-shadow: 0 0 8px rgba(95, 127, 176, 0.45);
+  transition: transform 320ms var(--sig-ease-out);
+}
+.lg-header .lg-nav-link:hover::after,
+.lg-header .lg-nav-link[aria-current='location']::after,
+.lg-header .lg-nav-link.is-active::after {
+  transform: scaleX(1);
+}
+
+/* Inclinaison tactile 3D ultra-subtile (perspective 1400px, retour fluide 380ms) */
+.lg-tilt {
+  transform: perspective(1400px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 380ms var(--sig-ease-out);
+  will-change: transform;
+}
+
+/* ---------- Orbes de verre optique (lentilles pures) ---------- */
+.glass-orb {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+  background:
+    radial-gradient(30% 26% at 28% 22%, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(72% 72% at 74% 84%, rgba(148, 186, 250, 0.34) 0%, rgba(255, 255, 255, 0) 68%),
+    linear-gradient(148deg, rgba(255, 255, 255, 0.48) 0%, rgba(226, 238, 255, 0.14) 56%, rgba(255, 255, 255, 0.38) 100%);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 1),
+    inset -3px -12px 26px -10px rgba(34, 68, 148, 0.2),
+    0 28px 70px -22px rgba(18, 36, 78, 0.24);
+  -webkit-backdrop-filter: blur(24px) saturate(2.3) brightness(1.06);
+  backdrop-filter: blur(24px) saturate(2.3) brightness(1.06);
+  border: 0.75px solid rgba(255, 255, 255, 0.92);
+  animation: orb-drift var(--orb-dur, 20s) ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.glass-orb::after {
+  content: '';
+  position: absolute;
+  inset: 9% 50% 50% 9%;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0));
+  filter: blur(1px);
+}
+
+@keyframes orb-drift {
+  from { transform: translate3d(-4%, -3%, 0) rotate(-3deg) scale(1); }
+  to { transform: translate3d(4%, 4%, 0) rotate(3deg) scale(1.04); }
+}
+
+/* ---------- Barre de progression optique ultra-fine ---------- */
+.scroll-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 80;
+  height: 2px;
+  pointer-events: none;
+  background: transparent;
+  transform-origin: 0 50%;
+  transform: scaleX(var(--sp, 0));
+  will-change: transform;
+}
+.scroll-progress::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(10, 12, 16, 0.3) 0%, #2451e0 62%, #8fb4ff 100%);
+  box-shadow: 0 0 14px rgba(36, 81, 224, 0.48);
+}
+
+/* ---------- Ligne lumineuse entre sections ---------- */
+.rc-hairline {
+  position: relative;
+  height: 1px;
+  width: min(72rem, calc(100% - 3rem));
+  margin-inline: auto;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(10, 12, 16, 0.05) 22%,
+    rgba(36, 81, 224, 0.24) 50%,
+    rgba(10, 12, 16, 0.05) 78%,
+    transparent 100%
+  );
+  opacity: 0;
+  transform: scaleX(0.35);
+  transition: opacity 900ms cubic-bezier(0.16, 1, 0.3, 1), transform 1200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.rc-hairline.is-visible {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+/* ---------- Chorégraphie de défilement ---------- */
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0) scale(0.988);
+  filter: blur(6px);
+  transition:
+    opacity 0.82s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.82s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.82s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform, filter;
+}
+.reveal-left { transform: translate3d(-36px, 0, 0) scale(0.988); }
+.reveal-right { transform: translate3d(36px, 0, 0) scale(0.988); }
+.reveal-scale { transform: translate3d(0, 18px, 0) scale(0.955); filter: blur(8px); }
+.reveal-blur { transform: translate3d(0, 20px, 0); filter: blur(12px); }
+.reveal.is-visible { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+
+.reveal-stagger > * {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0) scale(0.985);
+  filter: blur(5px);
+  transition:
+    opacity 0.72s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.72s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.72s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reveal-stagger > *:nth-child(1) { transition-delay: 0ms; }
+.reveal-stagger > *:nth-child(2) { transition-delay: 65ms; }
+.reveal-stagger > *:nth-child(3) { transition-delay: 130ms; }
+.reveal-stagger > *:nth-child(4) { transition-delay: 195ms; }
+.reveal-stagger > *:nth-child(5) { transition-delay: 260ms; }
+.reveal-stagger > *:nth-child(6) { transition-delay: 325ms; }
+.reveal-stagger.is-visible > * { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+
+[data-parallax] {
+  transform: translate3d(0, var(--py, 0px), 0) scale(var(--ps, 1));
+  will-change: transform;
+}
+
+/* ---------- Panneaux & cartes en verre optique pur ---------- */
+.glass-panel {
+  position: relative;
+  isolation: isolate;
+  border-radius: 32px;
+  background:
+    radial-gradient(125% 88% at 12% -6%, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0) 56%),
+    linear-gradient(164deg, rgba(255, 255, 255, 0.72) 0%, rgba(238, 244, 254, 0.44) 100%);
+  -webkit-backdrop-filter: blur(50px) saturate(2.3) brightness(1.05);
+  backdrop-filter: blur(50px) saturate(2.3) brightness(1.05);
+  border: 0.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    inset 0 -1px 1px rgba(186, 208, 244, 0.42),
+    0 2px 6px rgba(10, 14, 24, 0.03),
+    0 28px 66px -30px rgba(18, 36, 78, 0.18);
+}
+
+.rc-card {
+  position: relative;
+  isolation: isolate;
+  border-radius: 30px;
+  background:
+    radial-gradient(125% 90% at 14% -4%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0) 55%),
+    linear-gradient(162deg, rgba(255, 255, 255, 0.74) 0%, rgba(240, 245, 254, 0.48) 100%);
+  -webkit-backdrop-filter: blur(44px) saturate(2.25) brightness(1.05);
+  backdrop-filter: blur(44px) saturate(2.25) brightness(1.05);
+  border: 0.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    inset 0 -1px 1px rgba(188, 208, 242, 0.36),
+    0 0 0 0.5px rgba(12, 20, 40, 0.05),
+    0 24px 56px -28px rgba(18, 36, 78, 0.18);
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.rc-card:hover {
+  transform: translate3d(0, -5px, 0);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    0 0 0 0.5px rgba(36, 81, 224, 0.2),
+    0 34px 74px -28px rgba(18, 36, 78, 0.24);
+}
+.rc-card-static:hover { transform: none; }
+
+/* ---------- Tarifs : Porcelaine, Argent & Monolithe Premium IA ---------- */
+.plan-card {
+  isolation: isolate;
+  overflow: hidden;
+  transition: transform 480ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 480ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.plan-porcelain {
+  background:
+    radial-gradient(125% 85% at 15% 0%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0) 56%),
+    linear-gradient(166deg, rgba(255, 255, 255, 0.72) 0%, rgba(240, 245, 254, 0.44) 100%);
+  -webkit-backdrop-filter: blur(46px) saturate(2.2);
+  backdrop-filter: blur(46px) saturate(2.2);
+  border: 0.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 1.5px 0 #ffffff,
+    inset 0 -1px 0 rgba(188, 208, 242, 0.36),
+    0 0 0 0.5px rgba(12, 20, 40, 0.06),
+    0 22px 50px -26px rgba(18, 36, 78, 0.16);
+}
+
+.plan-silver {
+  background:
+    radial-gradient(125% 85% at 12% 0%, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0) 54%),
+    linear-gradient(160deg, rgba(248, 251, 255, 0.8) 0%, rgba(220, 229, 244, 0.52) 58%, rgba(236, 242, 252, 0.6) 100%);
+  -webkit-backdrop-filter: blur(50px) saturate(2.3);
+  backdrop-filter: blur(50px) saturate(2.3);
+  border: 0.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 1.5px 0 #ffffff,
+    inset 0 -1px 0 rgba(180, 202, 238, 0.45),
+    0 0 0 0.5px rgba(12, 20, 40, 0.08),
+    0 28px 60px -26px rgba(18, 36, 78, 0.22);
+}
+
+.plan-porcelain:hover,
+.plan-silver:hover {
+  transform: translate3d(0, -6px, 0);
+  box-shadow:
+    inset 0 1.5px 0 #ffffff,
+    0 0 0 0.5px rgba(36, 81, 224, 0.22),
+    0 36px 76px -28px rgba(18, 36, 78, 0.26);
+}
+
+/* MONOLITHE PREMIUM IA — Verre fumé obsidienne, halo prismatique en orbite */
+.plan-premium {
+  background:
+    radial-gradient(120% 72% at 84% -8%, rgba(108, 152, 255, 0.36) 0%, rgba(56, 102, 235, 0.1) 38%, transparent 64%),
+    radial-gradient(92% 68% at 0% 108%, rgba(208, 226, 255, 0.24) 0%, transparent 58%),
+    radial-gradient(62% 52% at var(--mx, 50%) var(--my, 15%), rgba(255, 255, 255, calc(0.16 * var(--glare-a, 0))) 0%, transparent 62%),
+    linear-gradient(166deg, rgba(27, 32, 44, 0.94) 0%, rgba(13, 16, 24, 0.96) 46%, rgba(7, 9, 14, 0.98) 100%);
+  -webkit-backdrop-filter: blur(50px) saturate(1.8);
+  backdrop-filter: blur(50px) saturate(1.8);
+  border: 0.5px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -1px 0 rgba(128, 166, 255, 0.26),
+    inset 0 -32px 64px -30px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(12, 16, 26, 0.8),
+    0 46px 104px -28px rgba(18, 40, 102, 0.6),
+    0 82px 150px -46px rgba(10, 14, 24, 0.62);
+}
+
+.plan-premium::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--halo-from, 0deg),
+    rgba(232, 240, 250, 0.92) 0deg,
+    rgba(140, 169, 200, 0.8) 58deg,
+    rgba(95, 127, 176, 0.2) 132deg,
+    rgba(220, 230, 242, 0.68) 216deg,
+    rgba(125, 156, 196, 0.72) 292deg,
+    rgba(232, 240, 250, 0.92) 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: plan-halo 9s linear infinite;
+  opacity: 0.94;
+}
+@keyframes plan-halo { to { --halo-from: 360deg; } }
+
+/* Anneau lumineux 2px et badge animé « Sélectionné » sur la carte tarifaire active */
+.plan-selected-ring {
+  box-shadow:
+    0 0 0 2px rgba(95, 127, 176, 0.9),
+    0 0 28px -4px rgba(53, 88, 200, 0.32),
+    inset 0 1.5px 0 #ffffff,
+    0 28px 66px -26px rgba(18, 36, 78, 0.24);
+}
+.plan-premium.plan-selected-ring {
+  box-shadow:
+    0 0 0 2px rgba(185, 204, 223, 0.92),
+    0 0 42px -6px rgba(95, 127, 176, 0.58),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -32px 64px -30px rgba(0, 0, 0, 0.72),
+    0 46px 104px -28px rgba(18, 40, 102, 0.62),
+    0 82px 150px -46px rgba(10, 14, 24, 0.62);
+}
+.plan-selected-badge {
+  animation: plan-badge-in 320ms var(--sig-ease-out) both;
+}
+@keyframes plan-badge-in {
+  from { opacity: 0; transform: scale(0.86) translateY(-2px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.plan-premium .plan-sweep {
+  position: absolute;
+  inset: -25% auto -25% -65%;
+  width: 48%;
+  background: linear-gradient(102deg, transparent 0%, rgba(255, 255, 255, 0.07) 35%, rgba(255, 255, 255, 0.28) 50%, rgba(170, 204, 255, 0.16) 60%, transparent 100%);
+  transform: skewX(-18deg);
+  animation: plan-sweep-loop 6.5s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+@keyframes plan-sweep-loop {
+  0%, 58% { left: -65%; opacity: 0; }
+  62% { opacity: 1; }
+  88% { left: 135%; opacity: 1; }
+  100% { left: 135%; opacity: 0; }
+}
+
+.plan-premium-tilt {
+  transform: perspective(1400px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 380ms var(--sig-ease-out), box-shadow 480ms var(--sig-ease-out);
+  will-change: transform;
+}
+@media (min-width: 1024px) {
+  .plan-premium-tilt { transform: perspective(1400px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+  .plan-premium-tilt:hover { transform: perspective(1400px) translate3d(0, -6px, 0) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
+}
+
+.plan-glow {
+  position: absolute;
+  inset: auto 8% -24px 8%;
+  height: 76px;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, rgba(84, 130, 255, 0.65), rgba(84, 130, 255, 0.18) 62%, transparent);
+  filter: blur(26px);
+  animation: plan-glow-pulse 4.8s ease-in-out infinite;
+  pointer-events: none;
+  z-index: -1;
+}
+@keyframes plan-glow-pulse {
+  0%, 100% { opacity: 0.72; transform: scaleX(0.92); }
+  50% { opacity: 1; transform: scaleX(1.04); }
+}
+
+.plan-cta-premium {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #ffffff 0%, #eef3fc 100%);
+  color: #0b0d14;
+  box-shadow: inset 0 1px 0 #ffffff, 0 12px 34px -10px rgba(132, 174, 255, 0.65), 0 2px 6px rgba(0, 0, 0, 0.25);
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.plan-cta-premium:hover {
+  transform: translate3d(0, -2px, 0);
+  box-shadow: inset 0 1px 0 #ffffff, 0 18px 44px -10px rgba(132, 174, 255, 0.88), 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+/* ---------- Signature ReClient AI : Le Tampon de Retour ---------- */
+.rc-stamp-slot {
+  position: relative;
+  display: flex;
+  aspect-ratio: 1;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(255, 255, 255, 0.34);
+  transition: border-color 280ms ease, background 280ms ease;
+}
+.rc-stamp-slot.is-filled {
+  border-style: solid;
+  border-color: rgba(255, 255, 255, 0.9);
+  background: radial-gradient(circle at 30% 25%, #ffffff 0%, #dce7fc 100%);
+  color: #0b0d14;
+  box-shadow: inset 0 1px 0 #ffffff, 0 0 0 4px rgba(132, 170, 255, 0.18), 0 10px 24px -10px rgba(132, 170, 255, 0.65);
+  animation: rc-seal-snap 520ms cubic-bezier(0.22, 1.45, 0.36, 1) both;
+}
+.rc-stamp-slot.is-reward {
+  border-color: #93c5fd;
+  background: linear-gradient(135deg, #ffffff 0%, #bfdbfe 100%);
+  box-shadow: inset 0 1px 0 #ffffff, 0 0 0 5px rgba(96, 165, 250, 0.3), 0 0 28px rgba(96, 165, 250, 0.58);
+}
+@keyframes rc-seal-snap {
+  0% { opacity: 0; transform: scale(1.65) rotate(-18deg); }
+  55% { opacity: 1; transform: scale(0.92) rotate(3deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+.rc-pass-reward {
+  background:
+    radial-gradient(120% 90% at 85% 0%, rgba(120, 168, 255, 0.45) 0%, transparent 56%),
+    radial-gradient(90% 80% at 0% 100%, rgba(255, 255, 255, 0.18) 0%, transparent 58%),
+    linear-gradient(155deg, #172342 0%, #0d1220 52%, #07090f 100%);
+}
+
+/* Section cinéma obsidienne en verre optique pur */
+.rc-cinema {
+  background:
+    radial-gradient(65% 50% at 18% 12%, rgba(76, 122, 248, 0.24) 0%, transparent 60%),
+    radial-gradient(58% 46% at 86% 86%, rgba(188, 212, 255, 0.14) 0%, transparent 60%),
+    radial-gradient(45% 40% at 50% 50%, rgba(44, 72, 152, 0.1) 0%, transparent 68%),
+    linear-gradient(180deg, #07090e 0%, #0c101a 52%, #07090e 100%);
+}
+
+/* Plinthe QR optique en verre fumé (remplace la photo de comptoir) */
+.rc-glass-monolith {
+  position: relative;
+  overflow: hidden;
+  border-radius: 30px;
+  background:
+    radial-gradient(120% 85% at 22% 0%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 56%),
+    radial-gradient(85% 75% at 82% 100%, rgba(102, 150, 255, 0.26) 0%, transparent 62%),
+    linear-gradient(162deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 52%, rgba(154, 190, 255, 0.06) 100%);
+  -webkit-backdrop-filter: blur(42px) saturate(1.9);
+  backdrop-filter: blur(42px) saturate(1.9);
+  border: 0.5px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(128, 168, 255, 0.22),
+    0 34px 90px -30px rgba(0, 0, 0, 0.65);
+}
+
+/* Vitrine en verre pur (cartes EditorialProof sans photo) */
+.rc-pure-glass-tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: 30px;
+  background:
+    radial-gradient(120% 90% at 15% -5%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0) 58%),
+    radial-gradient(80% 70% at 88% 104%, rgba(176, 208, 255, 0.32) 0%, transparent 62%),
+    linear-gradient(162deg, rgba(255, 255, 255, 0.68) 0%, rgba(238, 244, 254, 0.42) 100%);
+  -webkit-backdrop-filter: blur(48px) saturate(2.3) brightness(1.06);
+  backdrop-filter: blur(48px) saturate(2.3) brightness(1.06);
+  border: 0.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    inset 0 -1px 1px rgba(182, 206, 246, 0.44),
+    0 28px 66px -30px rgba(18, 36, 78, 0.2);
+}
+
+.lg-float-slow { animation: lg-float-y 6.5s ease-in-out infinite alternate; }
+.lg-float-slow-alt { animation: lg-float-y 7.8s ease-in-out infinite alternate-reverse; }
+@keyframes lg-float-y {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, -8px, 0); }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lg, .glass-panel, .plan-porcelain, .plan-silver, .rc-card, .rc-pure-glass-tile {
+    background: rgba(255, 255, 255, 0.96);
+  }
+}
+
+/* ---------- Première impression cinématographique : Hero 3D & Reflets argentés ---------- */
+.hero-silver-beam {
+  position: absolute;
+  left: 50%;
+  top: -120px;
+  width: min(1280px, 140vw);
+  height: 540px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background:
+    radial-gradient(48% 58% at 50% 42%, rgba(255, 255, 255, 0.92) 0%, rgba(226, 236, 252, 0.42) 48%, transparent 76%),
+    conic-gradient(from 215deg at 50% 10%, transparent 0deg, rgba(190, 214, 255, 0.28) 28deg, rgba(255, 255, 255, 0.52) 44deg, transparent 74deg);
+  filter: blur(28px);
+  opacity: 0.85;
+  animation: hero-beam-breathe 9s ease-in-out infinite alternate;
+}
+@keyframes hero-beam-breathe {
+  from { opacity: 0.68; transform: translateX(-50%) scale(0.98); }
+  to { opacity: 0.94; transform: translateX(-50%) scale(1.03); }
+}
+
+/* Révélation typographique masquée façon keynote */
+.hero-title-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.hero-title-line {
+  display: block;
+  animation: hero-line-rise 1000ms var(--sig-ease-out) var(--d, 0ms) both;
+  will-change: transform, opacity, filter;
+}
+@keyframes hero-line-rise {
+  0% { opacity: 0; transform: translate3d(0, 108%, 0) skewY(1.2deg); filter: blur(10px); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) skewY(0deg); filter: blur(0); }
+}
+
+/* Signature chromatique ReClient AI : obsidienne vers argent saphir brossé */
+.hero-title-sheen {
+  background: linear-gradient(
+    112deg,
+    #0a0c10 0%,
+    #1c2333 34%,
+    #2451e0 52%,
+    #3d4a66 68%,
+    #0a0c10 100%
+  );
+  background-size: 240% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: hero-line-rise 1000ms var(--sig-ease-out) var(--d, 0ms) both, hero-sheen-glide 11s ease-in-out 1.4s infinite alternate;
+}
+@keyframes hero-sheen-glide {
+  from { background-position: 100% 0; }
+  to { background-position: 0% 0; }
+}
+
+/* Entrée 3D cinématographique de la vitrine logicielle */
+.hero-stage-perspective {
+  perspective: 1800px;
+}
+.hero-enter-3d {
+  transform-origin: 50% 8%;
+  animation: hero-slab-reveal 1350ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 380ms) both;
+  will-change: transform, opacity;
+}
+@keyframes hero-slab-reveal {
+  0% {
+    opacity: 0;
+    transform: rotateX(11deg) translate3d(0, 60px, 0) scale(0.95);
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: rotateX(0deg) translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+/* Arête argentée brossée en haut de la vitrine produit */
+.hero-stage-rim {
+  position: relative;
+}
+.hero-stage-rim::before {
+  content: '';
+  position: absolute;
+  inset: 0 10% auto 10%;
+  height: 1.5px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.96) 28%, rgba(188, 214, 255, 0.9) 50%, rgba(255, 255, 255, 0.96) 72%, transparent 100%);
+  box-shadow: 0 0 18px rgba(172, 204, 255, 0.72);
+}
+
+/* Ombre optique flottante sous le tableau de bord 3D */
+.hero-stage-halo {
+  position: absolute;
+  inset: auto 7% -34px 7%;
+  height: 92px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(closest-side, rgba(36, 81, 224, 0.28) 0%, rgba(22, 42, 92, 0.18) 54%, transparent 100%);
+  filter: blur(30px);
+}
+
+/* Ligne de transition optique entre le Hero clair et la section sombre suivante */
+.hero-horizon-seam {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.85) 18%,
+    rgba(138, 176, 255, 0.52) 50%,
+    rgba(255, 255, 255, 0.85) 82%,
+    transparent 100%
+  );
+  box-shadow: 0 0 26px rgba(96, 146, 255, 0.35);
+}
+
+/* Bouton hamburger 3 traits → croix cinématographique */
+.rc-burger {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 18px;
+  height: 14px;
+}
+.rc-burger span {
+  display: block;
+  width: 100%;
+  height: 1.75px;
+  border-radius: 999px;
+  background: currentColor;
+  transform-origin: center;
+  transition: transform 320ms var(--sig-ease-out), opacity 200ms var(--sig-ease);
+}
+.rc-burger.is-open span:nth-child(1) {
+  transform: translateY(6.75px) rotate(45deg);
+}
+.rc-burger.is-open span:nth-child(2) {
+  opacity: 0;
+  transform: scaleX(0.2);
+}
+.rc-burger.is-open span:nth-child(3) {
+  transform: translateY(-6.75px) rotate(-45deg);
+}
+
+/* Arrêt automatique des animations décoratives hors écran */
+section[data-offscreen='true'] .lg-caustic::before,
+section[data-offscreen='true'] .lg-ribbon,
+section[data-offscreen='true'] .glass-orb,
+section[data-offscreen='true'] .plan-premium::before,
+section[data-offscreen='true'] .plan-premium .plan-sweep,
+section[data-offscreen='true'] .plan-glow,
+section[data-offscreen='true'] .lg-float-slow,
+section[data-offscreen='true'] .lg-float-slow-alt,
+section[data-offscreen='true'] .hero-silver-beam,
+section[data-offscreen='true'] .rc-aurora {
+  animation-play-state: paused !important;
+}
+
+/* Rendu différé des sections sous la ligne de flottaison */
+.rc-lazy-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 760px;
+}
+
+/* Protection anti-débordement horizontal (sans casser sticky) */
+html,
+body {
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 767px) {
+  .lg { --lg-blur: 18px; --lg-sat: 1.7; }
+  .lg-ultra { --lg-blur: 24px; --lg-sat: 1.8; }
+  .lg-frosted { --lg-blur: 20px; --lg-sat: 1.75; }
+  .plan-porcelain,
+  .plan-silver,
+  .plan-premium,
+  .rc-card,
+  .glass-panel,
+  .rc-glass-monolith,
+  .rc-pure-glass-tile {
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    backdrop-filter: blur(18px) saturate(1.6);
+  }
+  .lg-header {
+    --lg-blur: calc(20px + var(--hdr) * 10px);
+    padding-top: calc(0.45rem - var(--hdr) * 0.1rem);
+    padding-bottom: calc(0.45rem - var(--hdr) * 0.1rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-caustic::before,
+  .lg-ribbon--a,
+  .lg-ribbon--b,
+  .lg-ribbon--c,
+  .glass-orb,
+  .plan-premium::before,
+  .plan-premium .plan-sweep,
+  .plan-selected-badge,
+  .plan-glow,
+  .lg-float-slow,
+  .lg-float-slow-alt,
+  .hero-silver-beam,
+  .hero-title-line,
+  .hero-title-sheen,
+  .hero-enter-3d,
+  .rc-stamp-slot.is-filled { animation: none !important; }
+  [data-parallax],
+  .lg-tilt,
+  .plan-premium-tilt { transform: none !important; }
+  .rc-burger span { transition: none !important; }
+  .reveal,
+  .reveal-stagger > *,
+  .rc-hairline { opacity: 1 !important; transform: none !important; filter: none !important; transition: none !important; }
+}
